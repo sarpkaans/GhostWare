@@ -1,0 +1,226 @@
+using System;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.IO;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using Forms = System.Windows.Forms;
+
+namespace GhostWare;
+
+public partial class MainWindow : Window
+{
+    readonly Settings s = Settings.Load();
+    readonly Engine eng = new();
+    readonly Forms.NotifyIcon tray = new();
+    readonly Forms.ToolStripMenuItem toggleItem = new("Başlat");
+    bool quitting;
+
+    static readonly Color BgIdle1 = Color.FromRgb(0xFF, 0xFF, 0xFF), BgIdle2 = Color.FromRgb(0xE9, 0xEA, 0xF2);
+    static readonly Color BgOn1 = Color.FromRgb(0x3A, 0x1E, 0x8C), BgOn2 = Color.FromRgb(0x0B, 0x0A, 0x1C);
+    SolidColorBrush TitleB => (SolidColorBrush)FindResource("TitleB");
+    SolidColorBrush SubB => (SolidColorBrush)FindResource("SubB");
+    bool settingsOpen;
+
+    public MainWindow(bool startInTray)
+    {
+        InitializeComponent();
+
+        foreach (var k in s.Profiles.Keys) ProfileBox.Items.Add(k);
+        ProfileBox.SelectedItem = s.Profile;
+        PathBox.Text = string.IsNullOrWhiteSpace(s.EnginePath) ? "Dahili motor (otomatik)" : s.EnginePath;
+        CbAuto.IsChecked = s.AutoStart;
+        CbTray.IsChecked = s.StartInTray;
+        CbConn.IsChecked = s.AutoConnect;
+
+        var menu = new Forms.ContextMenuStrip();
+        toggleItem.Click += (_, _) => Dispatcher.Invoke(Toggle);
+        menu.Items.Add(toggleItem);
+        menu.Items.Add("Pencereyi aç", null, (_, _) => Dispatcher.Invoke(ShowAnimated));
+        menu.Items.Add("Çıkış", null, (_, _) => Dispatcher.Invoke(Quit));
+        tray.ContextMenuStrip = menu;
+        tray.Icon = new System.Drawing.Icon(Application.GetResourceStream(new Uri("pack://application:,,,/Assets/logo.ico")).Stream);
+        tray.Text = "GhostWare";
+        tray.Visible = true;
+        tray.DoubleClick += (_, _) => Dispatcher.Invoke(ShowAnimated);
+
+        if (s.AutoConnect) Toggle();
+    }
+
+    public void ShowAnimated()
+    {
+        Opacity = 0;
+        Show();
+        Activate();
+        BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(260))
+        { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+    }
+
+    void Drag(object s, MouseButtonEventArgs e) { if (e.ButtonState == MouseButtonState.Pressed) DragMove(); }
+    void Hide_Click(object s, MouseButtonEventArgs e) { e.Handled = true; Hide(); }
+
+    void Power_Click(object sender, MouseButtonEventArgs e)
+    {
+        var a = new DoubleAnimation(1, 0.92, TimeSpan.FromMilliseconds(110)) { AutoReverse = true };
+        Pulse.BeginAnimation(ScaleTransform.ScaleXProperty, a);
+        Pulse.BeginAnimation(ScaleTransform.ScaleYProperty, a);
+        Toggle();
+    }
+
+    void Toggle()
+    {
+        if (eng.Running) { eng.Stop(); SetState(false); return; }
+
+        var exe = Engine.Resolve(s.EnginePath);
+        if (exe == null)
+        {
+            Sub.Text = "Motor açılamadı: antivirüs dosyayı silmiş olabilir";
+            ShowAnimated();
+            return;
+        }
+        try
+        {
+            eng.Start(exe, s.Profiles[s.Profile]);
+            SetState(true);
+        }
+        catch (Exception ex) { Sub.Text = "Başlatılamadı: " + ex.Message; }
+    }
+
+    void SetState(bool on)
+    {
+        Fade(G1, on ? BgOn1 : BgIdle1);
+        Fade(G2, on ? BgOn2 : BgIdle2);
+        Fade(TitleB, on ? Colors.White : Color.FromRgb(0x11, 0x11, 0x11));
+        Fade(SubB, on ? Color.FromRgb(0xB8, 0xB2, 0xDB) : Color.FromRgb(0x6B, 0x72, 0x80));
+        Fade(BtnBg, on ? Colors.White : Color.FromRgb(0x11, 0x11, 0x11));
+        Fade(BtnFg, on ? Color.FromRgb(0x11, 0x11, 0x11) : Colors.White);
+        BtnText.Text = on ? "DURDUR" : "BAŞLAT";
+        Status.Text = on ? "Aktif" : "Hazır";
+        Sub.Text = on ? "Profil: " + s.Profile : "Başlatmak için butona bas";
+        toggleItem.Text = on ? "Durdur" : "Başlat";
+        tray.Text = on ? "GhostWare – aktif" : "GhostWare – kapalı";
+
+        var d = TimeSpan.FromMilliseconds(450);
+        MascotOn.BeginAnimation(OpacityProperty, new DoubleAnimation(on ? 1 : 0, d));
+        MascotIdle.BeginAnimation(OpacityProperty, new DoubleAnimation(on ? 0 : 1, d));
+        Glow.BeginAnimation(OpacityProperty, new DoubleAnimation(on ? 1 : 0, TimeSpan.FromMilliseconds(500)));
+        if (on)
+            Float.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(0, -14, TimeSpan.FromMilliseconds(1300))
+            { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever, EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut } });
+        else
+        {
+            Float.BeginAnimation(TranslateTransform.YProperty, null);
+            Float.Y = 0;
+        }
+    }
+
+    static void Fade(GradientStop g, Color c) =>
+        g.BeginAnimation(GradientStop.ColorProperty, new ColorAnimation(c, TimeSpan.FromMilliseconds(600)) { EasingFunction = new CubicEase() });
+
+    static void Fade(SolidColorBrush b, Color c) =>
+        b.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(c, TimeSpan.FromMilliseconds(600)) { EasingFunction = new CubicEase() });
+
+    void Gear_Click(object sender, MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        settingsOpen = !settingsOpen;
+        SettingsPanel.BeginAnimation(HeightProperty, new DoubleAnimation(settingsOpen ? 335 : 0, TimeSpan.FromMilliseconds(320))
+        { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+    }
+
+    void Profile_Changed(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (ProfileBox.SelectedItem is not string p || p == s.Profile) return;
+        s.Profile = p; s.Save();
+        if (eng.Running) { eng.Stop(); Toggle(); }
+    }
+
+    async void Auto_Click(object sender, RoutedEventArgs e)
+    {
+        var exe = Engine.Resolve(s.EnginePath);
+        if (exe == null) { Sub.Text = "Motor açılamadı (antivirüs silmiş olabilir)"; return; }
+        AutoBtn.IsEnabled = false;
+        bool found = false;
+        foreach (var name in s.Profiles.Keys)
+        {
+            Status.Text = "Deneniyor…";
+            Sub.Text = name;
+            eng.Start(exe, s.Profiles[name]);
+            await Task.Delay(1500);
+            if (await Engine.Probe())
+            {
+                s.Profile = name; s.Save();
+                ProfileBox.SelectedItem = name;
+                SetState(true);
+                found = true;
+                break;
+            }
+        }
+        if (!found) { eng.Stop(); SetState(false); Sub.Text = "Çalışan profil bulunamadı. Windows'ta güvenli DNS (DoH) aç, tekrar dene"; }
+        AutoBtn.IsEnabled = true;
+    }
+
+    void Browse_Click(object sender, RoutedEventArgs e)
+    {
+        var d = new Microsoft.Win32.OpenFileDialog { Filter = "winws.exe|winws.exe|Exe|*.exe" };
+        if (d.ShowDialog() == true) { s.EnginePath = d.FileName; PathBox.Text = d.FileName; s.Save(); }
+    }
+
+    void Opt_Click(object sender, RoutedEventArgs e)
+    {
+        s.StartInTray = CbTray.IsChecked == true;
+        s.AutoConnect = CbConn.IsChecked == true;
+        bool auto = CbAuto.IsChecked == true;
+        if (auto != s.AutoStart)
+        {
+            if (SetAutoStart(auto)) { s.AutoStart = auto; Sub.Text = auto ? "Windows ile başlama açıldı (Görev Zamanlayıcı)" : "Windows ile başlama kapatıldı"; }
+            else { CbAuto.IsChecked = s.AutoStart; Sub.Text = "Windows ile başlama ayarlanamadı"; }
+        }
+        s.Save();
+    }
+
+    // Yonetici gerektirdigi icin Run anahtari yerine "en yuksek yetkili" gorev kullanilir.
+    // Pil ayarlari kapatilir ki dizustude fisten cekiliyken de baslasin.
+    static bool SetAutoStart(bool on)
+    {
+        var exe = (Environment.ProcessPath ?? "").Replace("'", "''");
+        var ps = "$ErrorActionPreference='Stop';" + (on
+            ? "$u=\"$env:USERDOMAIN\\$env:USERNAME\";" +
+              $"$a=New-ScheduledTaskAction -Execute '{exe}' -Argument '--tray';" +
+              "$t=New-ScheduledTaskTrigger -AtLogOn -User $u;" +
+              "$p=New-ScheduledTaskPrincipal -UserId $u -RunLevel Highest -LogonType Interactive;" +
+              "$s=New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -ExecutionTimeLimit ([TimeSpan]::Zero);" +
+              "Register-ScheduledTask -TaskName GhostWare -Action $a -Trigger $t -Principal $p -Settings $s -Force | Out-Null"
+            : "Unregister-ScheduledTask -TaskName GhostWare -Confirm:$false -ErrorAction SilentlyContinue");
+        var enc = Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes(ps));
+        try
+        {
+            var p = Process.Start(new ProcessStartInfo("powershell", "-NoProfile -ExecutionPolicy Bypass -EncodedCommand " + enc)
+            { CreateNoWindow = true, UseShellExecute = false });
+            p?.WaitForExit(15000);
+            return p is { HasExited: true, ExitCode: 0 };
+        }
+        catch { return false; }
+    }
+
+    void Exclude_Click(object sender, RoutedEventArgs e) =>
+        Process.Start(new ProcessStartInfo("notepad.exe", "\"" + Settings.ExcludePath + "\"") { UseShellExecute = true });
+
+    protected override void OnClosing(CancelEventArgs e)
+    {
+        if (!quitting) { e.Cancel = true; Hide(); }
+        base.OnClosing(e);
+    }
+
+    void Quit()
+    {
+        quitting = true;
+        eng.Stop();
+        tray.Visible = false;
+        tray.Dispose();
+        Application.Current.Shutdown();
+    }
+}
