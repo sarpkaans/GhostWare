@@ -1,2 +1,40 @@
-# GhostWare-
-👻 Windows için tek tıkla çalışan, arayüzlü DPI atlatma aracı (zapret + WinDivert). Çeşitli ISS kaynaklı erişim engellerini aşmayı hedefler.
+# GhostWare 👻
+
+Windows için tek tıkla çalışan, arayüzlü DPI atlatma aracı. Motor olarak [zapret](https://github.com/bol-van/zapret) (`winws.exe`) ve **WinDivert** kullanır. Discord ve Roblox gibi sitelerin ISS kaynaklı engellerini aşmaya çalışır.
+
+## Kullanım
+1. [Releases](../../releases) sayfasından `GhostWare.exe` dosyasını indir.
+2. Yönetici olarak çalıştır, **BAŞLAT**'a bas.
+3. Çalışmazsa ⚙ → **Otomatik bul** ile çalışan profili bulsun.
+
+Kurulum gerekmez, .NET de gerekmez. Motor dosyaları doğrudan `GhostWare.exe` içinde gelir.
+
+## Özellikler
+- Tepside çalışma, Windows ile başlama, açılınca otomatik bağlanma
+- Hafif / Dengeli / Güçlü profiller ve otomatik profil bulma
+- Profilleri `%AppData%\GhostWare\settings.json` içinden düzenleyebilirsin
+
+## Bilmen gerekenler
+- **DNS engelini aşmaz.** Site hâlâ açılmıyorsa Windows'ta güvenli DNS (DoH) aç.
+- **IP'ni değiştirmez.** Discord Görevleri gibi bölgeye bağlı şeyler bu yüzden değişmez.
+- Sonuç operatöre göre değişir. Senin için hangi profilin çalıştığını Issue olarak paylaşırsan diğerlerine yardımı olur.
+- Antivirüsler WinDivert sürücüsünü (paket yakalayıcı) şüpheli görüp silebilir. Dışlamalara `%LocalAppData%\GhostWare` klasörünü ekle.
+- GoodbyeDPI ile aynı anda çalıştırma, çakışır.
+
+## Test durumu (dürüst not)
+| Profil | Durum |
+|---|---|
+| Güçlü | Geliştiricinin kendi bağlantısında Roblox görselleri ve Discord ile çalıştı |
+| Dengeli | **Denenmedi.** Güçlü'nün TCP yöntemini kullanır, kapsamı daha dar |
+| Hafif | **Denenmedi.** Sadece web trafiğine uygulanır |
+
+Operatörün farklıysa sonuç değişebilir. Hiçbiri çalışmazsa Issue aç, operatörünü ve ne gördüğünü yaz.
+
+## Antivirüs uyarısı
+Exe'ye antivirüsler "şüpheli" ya da "riskli araç" diyebilir (yanlış alarm). Sebebi, içindeki `WinDivert64.sys` sürücüsünün ağ paketlerini yakalayıp değiştirebilmesi. Aynı sürücüyü GoodbyeDPI, zapret gibi tüm benzer araçlar kullanır.
+Güvenmek için kaynak kodu burada, kendin derleyebilirsin. İndirdiğin dosyanın bu repodan geldiğinden emin ol. Silinirse `%LocalAppData%\GhostWare` klasörünü antivirüs dışlamalarına ekle.
+
+## Derleme
+.NET 8 SDK ile:
+```bash
+dotnet publish -c Release
