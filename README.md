@@ -18,16 +18,12 @@ Kurulum gerekmez, .NET de gerekmez. Motor dosyaları doğrudan `GhostWare.exe` i
 - Hafif / Dengeli / Güçlü profiller ve otomatik profil bulma
 - Profilleri `%AppData%\GhostWare\settings.json` içinden düzenleyebilirsin
 
-## Bilmen gerekenler
+## Bilmen gerekenler <img src="Assets/ghost_main.png" alt="GhostWare" height="24" align="absmiddle" />
 - **DNS engelini aşmaz.** Site hâlâ açılmıyorsa Windows'ta güvenli DNS (DoH) aç.
 - **IP'ni değiştirmez.** Discord Görevleri gibi bölgeye bağlı şeyler bu yüzden değişmez.
 - Sonuç operatöre göre değişir. Senin için hangi profilin çalıştığını Issue olarak paylaşırsan diğerlerine yardımı olur.
 - Antivirüsler WinDivert sürücüsünü (paket yakalayıcı) şüpheli görüp silebilir. Dışlamalara `%LocalAppData%\GhostWare` klasörünü ekle.
 - GoodbyeDPI ile aynı anda çalıştırma, çakışır.
-
-<p align="center">
-  <img src="Assets/ghost_main.png" alt="GhostWare Ana Ekran" width="600" />
-</p>
 
 ## Test durumu (dürüst not)
 | Profil | Durum |
