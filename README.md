@@ -1,5 +1,9 @@
 # GhostWare 👻
 
+<p align="center">
+  <img src="assets/logo.png" alt="GhostWare Logo" width="160" />
+</p>
+
 Windows için tek tıkla çalışan, arayüzlü DPI atlatma aracı. Motor olarak [zapret](https://github.com/bol-van/zapret) (`winws.exe`) ve **WinDivert** kullanır. Discord ve Roblox gibi sitelerin ISS kaynaklı engellerini aşmaya çalışır.
 
 ## Kullanım
