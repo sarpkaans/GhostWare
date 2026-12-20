@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\logo.ico</ApplicationIcon>
+    <RootNamespace>GhostWare</RootNamespace>
+    <AssemblyName>GhostWare</AssemblyName>
+    <!-- Tek dosya, .NET kurulumu gerektirmeyen exe -->
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+  <ItemGroup>
+    <Resource Include="Assets\*.png" />
+    <Resource Include="Assets\logo.ico" />
+    <!-- Motor exe'nin icine gomulur, ilk calistirmada %LocalAppData%\GhostWare\engine'e acilir -->
+    <EmbeddedResource Include="engine\winws.exe" LogicalName="engine/winws.exe" />
+    <EmbeddedResource Include="engine\cygwin1.dll" LogicalName="engine/cygwin1.dll" />
+    <EmbeddedResource Include="engine\WinDivert.dll" LogicalName="engine/WinDivert.dll" />
+    <EmbeddedResource Include="engine\WinDivert64.sys" LogicalName="engine/WinDivert64.sys" />
+  </ItemGroup>
+</Project>
