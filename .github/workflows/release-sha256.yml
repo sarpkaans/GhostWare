@@ -20,13 +20,28 @@ jobs:
       - name: Generate and upload SHA256SUMS.txt
         env:
           GH_TOKEN: ${{ github.token }}
-          GH_HOST: https://github.com
           REPO: ${{ github.repository }}
           TAG: ${{ github.event.release.tag_name || inputs.tag }}
         run: |
-          set -e
+          set -euo pipefail
+          unset GH_HOST GH_ENTERPRISE_HOST || true
+
+          rm -rf assets SHA256SUMS.txt
           mkdir -p assets
+
           gh release download "$TAG" -R "$REPO" --dir assets --clobber
           rm -f assets/SHA256SUMS.txt
-          (cd assets && sha256sum * > ../SHA256SUMS.txt)
+
+          shopt -s nullglob dotglob
+          files=(assets/*)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "Release ekinde dosya bulunamadı." >&2
+            exit 1
+          fi
+
+          (
+            cd assets
+            sha256sum -- "${files[@]#assets/}" > ../SHA256SUMS.txt
+          )
+
           gh release upload "$TAG" SHA256SUMS.txt -R "$REPO" --clobber
