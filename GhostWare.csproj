@@ -22,9 +22,9 @@
     <Resource Include="Assets\*.png" />
     <Resource Include="Assets\logo.ico" />
     <!-- Motor exe'nin icine gomulur, ilk calistirmada %LocalAppData%\GhostWare\engine'e acilir -->
-    <EmbeddedResource Include="engine\winws.exe" LogicalName="engine/winws.exe" />
-    <EmbeddedResource Include="engine\cygwin1.dll" LogicalName="engine/cygwin1.dll" />
-    <EmbeddedResource Include="engine\WinDivert.dll" LogicalName="engine/WinDivert.dll" />
-    <EmbeddedResource Include="engine\WinDivert64.sys" LogicalName="engine/WinDivert64.sys" />
+    <EmbeddedResource Include="engine\winws.exe" LogicalName="engine/winws.exe" Condition="Exists('engine\winws.exe')" />
+    <EmbeddedResource Include="engine\cygwin1.dll" LogicalName="engine/cygwin1.dll" Condition="Exists('engine\cygwin1.dll')" />
+    <EmbeddedResource Include="engine\WinDivert.dll" LogicalName="engine/WinDivert.dll" Condition="Exists('engine\WinDivert.dll')" />
+    <EmbeddedResource Include="engine\WinDivert64.sys" LogicalName="engine/WinDivert64.sys" Condition="Exists('engine\WinDivert64.sys')" />
   </ItemGroup>
 </Project>
