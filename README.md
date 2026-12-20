@@ -25,6 +25,10 @@ Kurulum gerekmez, .NET de gerekmez. Motor dosyaları doğrudan `GhostWare.exe` i
 - Antivirüsler WinDivert sürücüsünü (paket yakalayıcı) şüpheli görüp silebilir. Dışlamalara `%LocalAppData%\GhostWare` klasörünü ekle.
 - GoodbyeDPI ile aynı anda çalıştırma, çakışır.
 
+<p align="center">
+  <img src="Assets/ghost_main.png" alt="GhostWare Ana Ekran" width="600" />
+</p>
+
 ## Test durumu (dürüst not)
 | Profil | Durum |
 |---|---|
