@@ -30,7 +30,7 @@ public partial class MainWindow : Window
     SolidColorBrush SubB => (SolidColorBrush)FindResource("SubB");
     bool settingsOpen;
 
-    public MainWindow(bool startInTray)
+    public MainWindow(bool startInTray, bool boot = false)
     {
         InitializeComponent();
 
@@ -54,8 +54,13 @@ public partial class MainWindow : Window
         tray.Visible = true;
         tray.DoubleClick += (_, _) => Dispatcher.Invoke(ShowAnimated);
 
-        if (s.AutoStart) Task.Run(() => SetAutoStart(true));
-        if (s.AutoConnect) Toggle();
+        if (s.AutoStart) Task.Run(() => SetAutoStart(true, s.StartInTray));
+        // Windows acilisinda baslatildiysa her zaman baglan: aksi halde tepside "acik ama bagli degil" kalir.
+        if (s.AutoConnect || boot) Toggle();
+        if (boot)
+            tray.ShowBalloonTip(2500, "GhostWare",
+                eng.Running ? "Açıldı ve bağlandı" : "Açıldı ama bağlanamadı, pencereyi açıp kontrol et",
+                Forms.ToolTipIcon.Info);
     }
 
     public void ShowAnimated()
@@ -180,47 +185,67 @@ public partial class MainWindow : Window
 
     void Opt_Click(object sender, RoutedEventArgs e)
     {
-        s.StartInTray = CbTray.IsChecked == true;
+        bool tray = CbTray.IsChecked == true;
+        bool trayChanged = tray != s.StartInTray;
+        s.StartInTray = tray;
         s.AutoConnect = CbConn.IsChecked == true;
         bool auto = CbAuto.IsChecked == true;
         if (auto != s.AutoStart)
         {
-            if (SetAutoStart(auto)) { s.AutoStart = auto; Sub.Text = auto ? "Windows ile başlama açıldı (Görev Zamanlayıcı)" : "Windows ile başlama kapatıldı"; }
+            if (SetAutoStart(auto, s.StartInTray, resetApproval: true)) { s.AutoStart = auto; Sub.Text = auto ? "Windows ile başlama açıldı" : "Windows ile başlama kapatıldı"; }
             else { CbAuto.IsChecked = s.AutoStart; Sub.Text = "Windows ile başlama ayarlanamadı"; }
         }
+        else if (auto && trayChanged) SetAutoStart(true, s.StartInTray);
         s.Save();
     }
 
-    // Uygulama yonetici istedigi icin dogrudan Baslangic'a konamaz (Windows engeller).
-    // Cozum: yuksek yetkili bir gorev + Baslangic klasorunde o gorevi calistiran kisayol.
-    // Kisayol Gorev Yoneticisi > Baslangic uygulamalari'nda "GhostWare" olarak gorunur ve oradan kapatilabilir.
-    static bool SetAutoStart(bool on)
+    // Windows ile baslatma: Calistirma anahtarina "GhostWare" girdisi (Gorev Yoneticisi > Baslangic'ta gorunur,
+    // oradan kapatilabilir) + yuksek yetkili bir gorev. Acilista girdi normal yetkiyle baslar, gorevi calistirip
+    // kapanir; gorev uygulamayi UAC sormadan yonetici olarak acar.
+    static bool SetAutoStart(bool on, bool tray, bool resetApproval = false)
     {
-        var exe = (Environment.ProcessPath ?? "").Replace("'", "''");
+        var exeRaw = Environment.ProcessPath ?? "";
+        var exe = exeRaw.Replace("'", "''");
         var ps = "$ErrorActionPreference='Stop';" + (on
             ? "$u=\"$env:USERDOMAIN\\$env:USERNAME\";" +
-              $"$a=New-ScheduledTaskAction -Execute '{exe}' -Argument '--tray';" +
+              $"$a=New-ScheduledTaskAction -Execute '{exe}' -Argument '{(tray ? "--boot --tray" : "--boot")}';" +
               "$p=New-ScheduledTaskPrincipal -UserId $u -RunLevel Highest -LogonType Interactive;" +
               "$s=New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero);" +
-              "Register-ScheduledTask -TaskName GhostWare -Action $a -Principal $p -Settings $s -Force | Out-Null;" +
-              "$d=[Environment]::GetFolderPath('Startup');" +
-              "$w=New-Object -ComObject WScript.Shell;" +
-              "$l=$w.CreateShortcut($d+'\\GhostWare.lnk');" +
-              "$l.TargetPath=$env:WINDIR+'\\System32\\schtasks.exe';" +
-              "$l.Arguments='/run /tn GhostWare';" +
-              $"$l.IconLocation='{exe},0';" +
-              "$l.WindowStyle=7;$l.Save()"
-            : "Unregister-ScheduledTask -TaskName GhostWare -Confirm:$false -ErrorAction SilentlyContinue;" +
-              "Remove-Item ([Environment]::GetFolderPath('Startup')+'\\GhostWare.lnk') -ErrorAction SilentlyContinue");
+              "Register-ScheduledTask -TaskName GhostWare -Action $a -Principal $p -Settings $s -Force | Out-Null"
+            : "Unregister-ScheduledTask -TaskName GhostWare -Confirm:$false -ErrorAction SilentlyContinue");
         var enc = Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes(ps));
+        bool ok;
         try
         {
             var p = Process.Start(new ProcessStartInfo("powershell", "-NoProfile -ExecutionPolicy Bypass -EncodedCommand " + enc)
             { CreateNoWindow = true, UseShellExecute = false });
             p?.WaitForExit(15000);
-            return p is { HasExited: true, ExitCode: 0 };
+            ok = p is { HasExited: true, ExitCode: 0 };
         }
-        catch { return false; }
+        catch { ok = false; }
+        App.Log("otomatik baslat " + (on ? "acildi" : "kapatildi") + ", gorev sonucu: " + ok);
+
+        try
+        {
+            const string runPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
+            using var run = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(runPath, true);
+            if (on)
+            {
+                run?.SetValue("GhostWare", "\"" + exeRaw + "\" --boot" + (tray ? " --tray" : ""));
+                if (resetApproval)   // Gorev Yoneticisi'nde daha once kapatildiysa tekrar etkinlestir
+                {
+                    using var ap = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(
+                        @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run", true);
+                    ap?.DeleteValue("GhostWare", false);
+                }
+            }
+            else run?.DeleteValue("GhostWare", false);
+
+            var lnk = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Startup), "GhostWare.lnk");
+            if (File.Exists(lnk)) File.Delete(lnk);   // eski surumun kisayolu
+        }
+        catch (Exception ex) { App.Log("calistirma anahtari hatasi: " + ex.Message); ok = false; }
+        return ok;
     }
 
     static System.Drawing.Icon LoadIcon(string name)
